@@ -1,0 +1,1831 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>世界国旗クイズ | 세계 국기 퀴즈</title>
+  <style>
+    /* ==========================================================================
+       1. 기본 설정 및 16:9 반응형 프로젝터 스케일링 변수
+       - 어떤 해상도(1280x720, 1920x1080 등)에서도 16:9 비율을 유지하며
+         화면 전체에 딱 맞게 중앙 정렬되도록 --u (스테이지 너비의 1%) 단위를 계산합니다.
+       ========================================================================== */
+    :root {
+      --u: calc(min(100vw, 177.7778vh) / 100);
+
+      /* 기본 색상 팔레트 */
+      --bg-outer: #0b1120;
+      --bg-stage: #f8fafc;
+      --text-main: #0f172a;
+      --text-sub: #475569;
+      --border-soft: #cbd5e1;
+
+      /* 난이도별 포인트 컬러 */
+      --easy-color: #059669;
+      --easy-bg: #ecfdf5;
+      --easy-border: #6ee7b7;
+
+      --normal-color: #2563eb;
+      --normal-bg: #eff6ff;
+      --normal-border: #93c5fd;
+
+      --hard-color: #d97706;
+      --hard-bg: #fffbeb;
+      --hard-border: #fcd34d;
+
+      --veryhard-color: #dc2626;
+      --veryhard-bg: #fef2f2;
+      --veryhard-border: #fca5a5;
+
+      /* 일본어·한국어 폰트 스택 */
+      --font-ko: 'Pretendard', 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+      --font-ja: 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', 'Noto Sans JP', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      /* 클릭 진행 시 불필요한 텍스트 드래그 방지 */
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-outer);
+      font-family: var(--font-ko);
+      color: var(--text-main);
+    }
+
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 16:9 고정 비율 무대 컨테이너 */
+    .stage {
+      position: relative;
+      width: calc(100 * var(--u));
+      height: calc(56.25 * var(--u));
+      background-color: var(--bg-stage);
+      box-shadow: 0 calc(2 * var(--u)) calc(6 * var(--u)) rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+    }
+
+    /* ==========================================================================
+       2. 슬라이드 공통 레이아웃 및 전환 애니메이션
+       ========================================================================== */
+    .slide {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      padding: calc(3.2 * var(--u)) calc(4.5 * var(--u));
+      background: var(--bg-stage);
+    }
+
+    .slide.active {
+      display: flex;
+      animation: slideFadeIn 0.25s ease-out;
+    }
+
+    @keyframes slideFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(calc(0.6 * var(--u)));
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* 우측 상단 전체화면 버튼 (프로젝터 사용 시 편리) */
+    .fullscreen-btn {
+      position: absolute;
+      top: calc(1.4 * var(--u));
+      right: calc(1.8 * var(--u));
+      z-index: 50;
+      background: rgba(15, 23, 42, 0.12);
+      color: #475569;
+      border: 1px solid rgba(100, 116, 139, 0.3);
+      border-radius: calc(0.8 * var(--u));
+      padding: calc(0.55 * var(--u)) calc(1.1 * var(--u));
+      font-size: calc(1.25 * var(--u));
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .fullscreen-btn:hover {
+      background: rgba(15, 23, 42, 0.22);
+      color: #0f172a;
+    }
+
+    .stage.is-title-active .fullscreen-btn {
+      background: rgba(255, 255, 255, 0.16);
+      color: #e2e8f0;
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    .stage.is-title-active .fullscreen-btn:hover {
+      background: rgba(255, 255, 255, 0.28);
+      color: #ffffff;
+    }
+
+    /* ==========================================================================
+       3. 공통 UI 컴포넌트 (버튼, 배지, 헤더, 국기 컨테이너)
+       ========================================================================== */
+    .slide-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: calc(2.2 * var(--u));
+      padding-right: calc(9 * var(--u));
+      /* 전체화면 버튼과 겹치지 않도록 여백 */
+      min-height: calc(5 * var(--u));
+    }
+
+    .slide-title {
+      font-size: calc(3.2 * var(--u));
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      color: var(--text-main);
+    }
+
+    .slide-subtitle {
+      font-size: calc(1.85 * var(--u));
+      font-weight: 600;
+      color: var(--text-sub);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: calc(0.8 * var(--u));
+      border: none;
+      border-radius: calc(1.2 * var(--u));
+      padding: calc(1.35 * var(--u)) calc(2.8 * var(--u));
+      font-family: var(--font-ko);
+      font-size: calc(2 * var(--u));
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      transform: translateY(calc(-0.25 * var(--u)));
+      box-shadow: 0 calc(0.8 * var(--u)) calc(1.8 * var(--u)) rgba(15, 23, 42, 0.18);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: #ffffff;
+      box-shadow: 0 calc(0.6 * var(--u)) calc(1.5 * var(--u)) rgba(37, 99, 235, 0.32);
+    }
+
+    .btn-accent {
+      background: linear-gradient(135deg, #059669, #047857);
+      color: #ffffff;
+      box-shadow: 0 calc(0.6 * var(--u)) calc(1.5 * var(--u)) rgba(5, 150, 105, 0.32);
+    }
+
+    .btn-secondary {
+      background: #ffffff;
+      color: #1e293b;
+      border: calc(0.2 * var(--u)) solid #cbd5e1;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+    }
+
+    .btn:disabled {
+      background: #cbd5e1;
+      color: #64748b;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    .btn-sm {
+      padding: calc(0.9 * var(--u)) calc(1.8 * var(--u));
+      font-size: calc(1.6 * var(--u));
+      border-radius: calc(0.9 * var(--u));
+    }
+
+    /* 난이도 배지 스타일 */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: calc(0.7 * var(--u));
+      padding: calc(0.75 * var(--u)) calc(1.8 * var(--u));
+      border-radius: 999px;
+      font-size: calc(2 * var(--u));
+      font-weight: 800;
+    }
+
+    .badge-easy {
+      background: var(--easy-bg);
+      color: var(--easy-color);
+      border: calc(0.2 * var(--u)) solid var(--easy-border);
+    }
+
+    .badge-normal {
+      background: var(--normal-bg);
+      color: var(--normal-color);
+      border: calc(0.2 * var(--u)) solid var(--normal-border);
+    }
+
+    .badge-hard {
+      background: var(--hard-bg);
+      color: var(--hard-color);
+      border: calc(0.2 * var(--u)) solid var(--hard-border);
+    }
+
+    .badge-veryhard {
+      background: var(--veryhard-bg);
+      color: var(--veryhard-color);
+      border: calc(0.2 * var(--u)) solid var(--veryhard-border);
+    }
+
+    /* ==========================================================================
+       4. 1번 슬라이드: 타이틀 화면
+       ========================================================================== */
+    .slide-title-hero {
+      background: radial-gradient(circle at 20% 20%, #312e81 0%, #1e1b4b 45%, #0f172a 100%);
+      color: #ffffff;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    /* 배경 장식 원형 */
+    .hero-glow {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(calc(5 * var(--u)));
+      opacity: 0.35;
+      pointer-events: none;
+    }
+
+    .hero-glow-1 {
+      width: calc(36 * var(--u));
+      height: calc(36 * var(--u));
+      background: #3b82f6;
+      top: calc(-8 * var(--u));
+      left: calc(-6 * var(--u));
+    }
+
+    .hero-glow-2 {
+      width: calc(32 * var(--u));
+      height: calc(32 * var(--u));
+      background: #10b981;
+      bottom: calc(-8 * var(--u));
+      right: calc(-4 * var(--u));
+    }
+
+    .hero-content {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: calc(2.2 * var(--u));
+    }
+
+    .hero-pill {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #bae6fd;
+      padding: calc(0.8 * var(--u)) calc(2.2 * var(--u));
+      border-radius: 999px;
+      font-size: calc(2 * var(--u));
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .hero-ja {
+      font-family: var(--font-ja);
+      font-size: calc(7.4 * var(--u));
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      line-height: 1.1;
+      text-shadow: 0 calc(0.6 * var(--u)) calc(2 * var(--u)) rgba(0, 0, 0, 0.45);
+    }
+
+    .hero-ko {
+      font-size: calc(3.6 * var(--u));
+      font-weight: 800;
+      color: #fde047;
+      margin-top: calc(-0.8 * var(--u));
+    }
+
+    .hero-start-btn {
+      margin-top: calc(2.2 * var(--u));
+      background: linear-gradient(135deg, #facc15, #eab308);
+      color: #0f172a;
+      font-size: calc(2.8 * var(--u));
+      font-weight: 900;
+      padding: calc(1.8 * var(--u)) calc(5.2 * var(--u));
+      border-radius: calc(1.6 * var(--u));
+      box-shadow: 0 calc(1 * var(--u)) calc(2.8 * var(--u)) rgba(234, 179, 8, 0.42);
+    }
+
+    .hero-start-btn:hover {
+      background: linear-gradient(135deg, #fde047, #facc15);
+    }
+
+    /* ==========================================================================
+       5. 2번 슬라이드: 게임 진행 방식 안내
+       ========================================================================== */
+    .rules-layout {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: calc(2 * var(--u));
+    }
+
+    .section-label {
+      font-size: calc(1.85 * var(--u));
+      font-weight: 800;
+      color: #334155;
+      margin-bottom: calc(1 * var(--u));
+      display: flex;
+      align-items: center;
+      gap: calc(0.6 * var(--u));
+    }
+
+    .score-cards-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: calc(1.8 * var(--u));
+    }
+
+    .score-card {
+      background: #ffffff;
+      border-radius: calc(1.4 * var(--u));
+      padding: calc(1.6 * var(--u)) calc(1.8 * var(--u));
+      border: calc(0.25 * var(--u)) solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 calc(0.4 * var(--u)) calc(1.2 * var(--u)) rgba(15, 23, 42, 0.05);
+    }
+
+    .score-card-name {
+      font-size: calc(2.2 * var(--u));
+      font-weight: 900;
+    }
+
+    .score-card-pts {
+      font-size: calc(2.6 * var(--u));
+      font-weight: 900;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .score-card.is-easy {
+      border-color: var(--easy-border);
+      background: var(--easy-bg);
+      color: var(--easy-color);
+    }
+
+    .score-card.is-normal {
+      border-color: var(--normal-border);
+      background: var(--normal-bg);
+      color: var(--normal-color);
+    }
+
+    .score-card.is-hard {
+      border-color: var(--hard-border);
+      background: var(--hard-bg);
+      color: var(--hard-color);
+    }
+
+    .score-card.is-veryhard {
+      border-color: var(--veryhard-border);
+      background: var(--veryhard-bg);
+      color: var(--veryhard-color);
+    }
+
+    .steps-row {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto 1fr;
+      align-items: stretch;
+      gap: calc(1.2 * var(--u));
+    }
+
+    .step-card {
+      background: #ffffff;
+      border: calc(0.22 * var(--u)) solid #cbd5e1;
+      border-radius: calc(1.5 * var(--u));
+      padding: calc(2 * var(--u)) calc(2.2 * var(--u));
+      display: flex;
+      flex-direction: column;
+      gap: calc(0.9 * var(--u));
+      box-shadow: 0 calc(0.5 * var(--u)) calc(1.4 * var(--u)) rgba(15, 23, 42, 0.06);
+    }
+
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: calc(3.8 * var(--u));
+      height: calc(3.8 * var(--u));
+      border-radius: 50%;
+      background: #1e293b;
+      color: #ffffff;
+      font-size: calc(2 * var(--u));
+      font-weight: 900;
+    }
+
+    .step-title {
+      font-size: calc(2.2 * var(--u));
+      font-weight: 900;
+      color: #0f172a;
+    }
+
+    .step-desc {
+      font-size: calc(1.65 * var(--u));
+      font-weight: 500;
+      color: #475569;
+      line-height: 1.45;
+    }
+
+    .step-arrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: calc(3 * var(--u));
+      font-weight: 900;
+      color: #64748b;
+    }
+
+    .bottom-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: calc(2.2 * var(--u));
+      padding-top: calc(0.6 * var(--u));
+    }
+
+    /* ==========================================================================
+       6. 3번 슬라이드: 난이도별 연습 게임
+       ========================================================================== */
+    .practice-tabs {
+      display: flex;
+      gap: calc(1 * var(--u));
+    }
+
+    .practice-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: calc(0.6 * var(--u));
+      padding: calc(0.85 * var(--u)) calc(1.5 * var(--u));
+      border-radius: calc(1 * var(--u));
+      border: calc(0.2 * var(--u)) solid #cbd5e1;
+      background: #ffffff;
+      font-family: var(--font-ko);
+      font-size: calc(1.6 * var(--u));
+      font-weight: 800;
+      color: #475569;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .practice-tab:hover {
+      border-color: #64748b;
+    }
+
+    .practice-tab.active.tab-easy {
+      background: var(--easy-color);
+      color: #fff;
+      border-color: var(--easy-color);
+    }
+
+    .practice-tab.active.tab-normal {
+      background: var(--normal-color);
+      color: #fff;
+      border-color: var(--normal-color);
+    }
+
+    .practice-tab.active.tab-hard {
+      background: var(--hard-color);
+      color: #fff;
+      border-color: var(--hard-color);
+    }
+
+    .practice-tab.active.tab-veryhard {
+      background: var(--veryhard-color);
+      color: #fff;
+      border-color: var(--veryhard-color);
+    }
+
+    .practice-tab .tab-check {
+      display: none;
+      font-weight: 900;
+    }
+
+    .practice-tab.done .tab-check {
+      display: inline;
+    }
+
+    .practice-stage {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: calc(3.2 * var(--u));
+      align-items: center;
+      min-height: 0;
+    }
+
+    .practice-stage.is-hidden-answer {
+      grid-template-columns: 1fr;
+    }
+
+    .practice-stage.is-hidden-answer .practice-answer-panel {
+      display: none;
+    }
+
+    .practice-flag-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: calc(1.4 * var(--u));
+      height: 100%;
+    }
+
+    .flag-click-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #ffffff;
+      border: calc(0.28 * var(--u)) solid #cbd5e1;
+      border-radius: calc(2 * var(--u));
+      padding: calc(2.4 * var(--u));
+      box-shadow: 0 calc(1 * var(--u)) calc(2.8 * var(--u)) rgba(15, 23, 42, 0.1);
+      cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+
+    .flag-click-area:hover {
+      transform: scale(1.025);
+      border-color: #3b82f6;
+      box-shadow: 0 calc(1.4 * var(--u)) calc(3.4 * var(--u)) rgba(37, 99, 235, 0.2);
+    }
+
+    .flag-svg-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .flag-svg-wrap svg,
+    .flag-svg-wrap img {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      filter: drop-shadow(0 calc(0.4 * var(--u)) calc(1.2 * var(--u)) rgba(15, 23, 42, 0.16));
+    }
+
+    /* 문제 화면용 큰 국기 */
+    .flag-large svg,
+    .flag-large img {
+      width: calc(46 * var(--u));
+      height: calc(30 * var(--u));
+    }
+
+    /* 정답/연습 분할 화면용 국기 */
+    .flag-medium svg,
+    .flag-medium img {
+      width: calc(38 * var(--u));
+      height: calc(25 * var(--u));
+    }
+
+    .click-hint {
+      font-size: calc(1.75 * var(--u));
+      font-weight: 800;
+      color: #2563eb;
+      background: #eff6ff;
+      border: calc(0.15 * var(--u)) solid #bfdbfe;
+      padding: calc(0.65 * var(--u)) calc(1.8 * var(--u));
+      border-radius: 999px;
+    }
+
+    /* 정답 카드 공통 디자인 (연습 + 실전 정답 슬라이드 공용) */
+    .answer-card {
+      background: #ffffff;
+      border: calc(0.28 * var(--u)) solid #cbd5e1;
+      border-radius: calc(2 * var(--u));
+      padding: calc(3 * var(--u)) calc(3.2 * var(--u));
+      box-shadow: 0 calc(1 * var(--u)) calc(2.8 * var(--u)) rgba(15, 23, 42, 0.08);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: calc(1.6 * var(--u));
+    }
+
+    .answer-label {
+      font-size: calc(1.75 * var(--u));
+      font-weight: 800;
+      color: #64748b;
+      letter-spacing: 0.04em;
+    }
+
+    .answer-ja-box {
+      display: flex;
+      flex-direction: column;
+      gap: calc(0.4 * var(--u));
+      padding-bottom: calc(1.4 * var(--u));
+      border-bottom: calc(0.2 * var(--u)) dashed #cbd5e1;
+    }
+
+    .answer-furigana {
+      font-family: var(--font-ja);
+      font-size: calc(2.5 * var(--u));
+      font-weight: 700;
+      color: #2563eb;
+    }
+
+    .answer-ja {
+      font-family: var(--font-ja);
+      font-size: calc(5.2 * var(--u));
+      font-weight: 900;
+      color: #0f172a;
+      line-height: 1.15;
+      word-break: keep-all;
+    }
+
+    .answer-ja.is-medium {
+      font-size: calc(4.2 * var(--u));
+      line-height: 1.22;
+    }
+
+    .answer-ja.is-long {
+      font-size: calc(3.5 * var(--u));
+      line-height: 1.25;
+    }
+
+    .answer-ko {
+      font-size: calc(3.8 * var(--u));
+      font-weight: 900;
+      color: #059669;
+      line-height: 1.2;
+      word-break: keep-all;
+    }
+
+    .answer-ko.is-long {
+      font-size: calc(3.1 * var(--u));
+    }
+
+    .practice-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: calc(1.4 * var(--u));
+      border-top: calc(0.15 * var(--u)) solid #e2e8f0;
+    }
+
+    .practice-progress-text {
+      font-size: calc(1.75 * var(--u));
+      font-weight: 800;
+      color: #334155;
+    }
+
+    /* ==========================================================================
+       7. 실전 난이도 선택 허브
+       ========================================================================== */
+    .hub-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+      gap: calc(2.4 * var(--u));
+    }
+
+    .hub-card {
+      border-radius: calc(2 * var(--u));
+      border: calc(0.32 * var(--u)) solid transparent;
+      padding: calc(2.6 * var(--u)) calc(3.4 * var(--u));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: calc(1.5 * var(--u));
+      cursor: pointer;
+      text-align: left;
+      font-family: var(--font-ko);
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+      box-shadow: 0 calc(0.8 * var(--u)) calc(2 * var(--u)) rgba(15, 23, 42, 0.08);
+    }
+
+    .hub-card:hover {
+      transform: translateY(calc(-0.4 * var(--u)));
+      box-shadow: 0 calc(1.4 * var(--u)) calc(3 * var(--u)) rgba(15, 23, 42, 0.15);
+    }
+
+    .hub-card.hub-easy {
+      background: var(--easy-bg);
+      border-color: var(--easy-border);
+      color: var(--easy-color);
+    }
+
+    .hub-card.hub-normal {
+      background: var(--normal-bg);
+      border-color: var(--normal-border);
+      color: var(--normal-color);
+    }
+
+    .hub-card.hub-hard {
+      background: var(--hard-bg);
+      border-color: var(--hard-border);
+      color: var(--hard-color);
+    }
+
+    .hub-card.hub-veryhard {
+      background: var(--veryhard-bg);
+      border-color: var(--veryhard-border);
+      color: var(--veryhard-color);
+    }
+
+    .hub-card-left {
+      display: flex;
+      flex-direction: column;
+      gap: calc(0.7 * var(--u));
+      min-width: 0;
+    }
+
+    .hub-card-title {
+      font-size: calc(4 * var(--u));
+      font-weight: 900;
+    }
+
+    .hub-card-sub {
+      font-size: calc(1.8 * var(--u));
+      font-weight: 700;
+      opacity: 0.85;
+    }
+
+    .hub-card-pts {
+      font-size: calc(4.2 * var(--u));
+      font-weight: 900;
+      background: rgba(255, 255, 255, 0.88);
+      padding: calc(1.2 * var(--u)) calc(2.2 * var(--u));
+      border-radius: calc(1.4 * var(--u));
+      box-shadow: 0 calc(0.3 * var(--u)) calc(0.8 * var(--u)) rgba(0, 0, 0, 0.06);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* ==========================================================================
+       8. 난이도별 번호 선택 화면 (5 x 2 그리드)
+       ========================================================================== */
+    .number-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+      gap: calc(2 * var(--u));
+      padding: calc(0.8 * var(--u)) 0;
+    }
+
+    .num-btn {
+      position: relative;
+      background: #ffffff;
+      border: calc(0.3 * var(--u)) solid #cbd5e1;
+      border-radius: calc(1.8 * var(--u));
+      font-family: var(--font-ko);
+      font-size: calc(5 * var(--u));
+      font-weight: 900;
+      color: #0f172a;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: calc(0.4 * var(--u));
+      box-shadow: 0 calc(0.6 * var(--u)) calc(1.4 * var(--u)) rgba(15, 23, 42, 0.07);
+      transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .num-btn:hover {
+      transform: translateY(calc(-0.35 * var(--u)));
+      box-shadow: 0 calc(1 * var(--u)) calc(2.2 * var(--u)) rgba(15, 23, 42, 0.14);
+    }
+
+    .grid-easy .num-btn:hover {
+      border-color: var(--easy-color);
+      color: var(--easy-color);
+      background: var(--easy-bg);
+    }
+
+    .grid-normal .num-btn:hover {
+      border-color: var(--normal-color);
+      color: var(--normal-color);
+      background: var(--normal-bg);
+    }
+
+    .grid-hard .num-btn:hover {
+      border-color: var(--hard-color);
+      color: var(--hard-color);
+      background: var(--hard-bg);
+    }
+
+    .grid-veryhard .num-btn:hover {
+      border-color: var(--veryhard-color);
+      color: var(--veryhard-color);
+      background: var(--veryhard-bg);
+    }
+
+    /* 이미 출제된 번호 표시 */
+    .num-btn.is-used {
+      background: #e2e8f0;
+      border-color: #cbd5e1;
+      color: #64748b;
+      opacity: 0.72;
+    }
+
+    .num-btn .used-tag {
+      display: none;
+      font-size: calc(1.35 * var(--u));
+      font-weight: 800;
+      color: #475569;
+    }
+
+    .num-btn.is-used .used-tag {
+      display: block;
+    }
+
+    .grid-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: calc(1.2 * var(--u));
+    }
+
+    /* ==========================================================================
+       9. 실전 문제 & 정답 슬라이드
+       ========================================================================== */
+    .question-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: calc(1.6 * var(--u));
+    }
+
+    .answer-body {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap: calc(3.5 * var(--u));
+      align-items: center;
+    }
+
+    .answer-flag-box {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #ffffff;
+      border: calc(0.28 * var(--u)) solid #cbd5e1;
+      border-radius: calc(2 * var(--u));
+      padding: calc(2.8 * var(--u));
+      box-shadow: 0 calc(1 * var(--u)) calc(2.8 * var(--u)) rgba(15, 23, 42, 0.08);
+    }
+
+    .slide-footer-center {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-top: calc(1.2 * var(--u));
+    }
+
+    .slide-footer-split {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: calc(1.2 * var(--u));
+    }
+
+    /* ==========================================================================
+       10. 미등록 문항 안내 모달 (2~10번 추후 추가 전 클릭 시 안전 안내)
+       ========================================================================== */
+    .notice-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 100;
+      background: rgba(15, 23, 42, 0.6);
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .notice-overlay.open {
+      display: flex;
+    }
+
+    .notice-modal {
+      background: #ffffff;
+      border-radius: calc(2 * var(--u));
+      padding: calc(3.2 * var(--u)) calc(4 * var(--u));
+      max-width: calc(56 * var(--u));
+      text-align: center;
+      box-shadow: 0 calc(2 * var(--u)) calc(5 * var(--u)) rgba(0, 0, 0, 0.3);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: calc(1.6 * var(--u));
+    }
+
+    .notice-modal h3 {
+      font-size: calc(2.6 * var(--u));
+      font-weight: 900;
+      color: #0f172a;
+    }
+
+    .notice-modal p {
+      font-size: calc(1.75 * var(--u));
+      color: #475569;
+      line-height: 1.5;
+    }
+
+    .notice-code {
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: calc(0.8 * var(--u));
+      padding: calc(0.5 * var(--u)) calc(1.2 * var(--u));
+      font-family: monospace;
+      font-size: calc(1.6 * var(--u));
+      color: #1e293b;
+      font-weight: 700;
+    }
+  </style>
+</head>
+
+<body>
+
+  <main class="stage is-title-active" id="stage">
+    <!-- 전체화면 전환 버튼 -->
+    <button type="button" class="fullscreen-btn" id="btn-fullscreen" title="전체화면 전환">전체화면 ⛶</button>
+
+    <!-- ========================================================================
+         [슬라이드 1] 타이틀 화면
+         ======================================================================== -->
+    <section class="slide slide-title-hero active" id="slide-1">
+      <div class="hero-glow hero-glow-1"></div>
+      <div class="hero-glow hero-glow-2"></div>
+
+      <div class="hero-content">
+        <div class="hero-pill">일본어 수강자 레크레이션</div>
+        <h1 class="hero-ja" lang="ja">世界国旗クイズ</h1>
+        <p class="hero-ko">세계 국기 퀴즈</p>
+        <button type="button" class="btn hero-start-btn" data-go="slide-2">
+          게임 시작 ▶
+        </button>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         [슬라이드 2] 게임 진행 방식 안내
+         ======================================================================== -->
+    <section class="slide" id="slide-2">
+      <header class="slide-header">
+        <div>
+          <h2 class="slide-title">게임 진행 방식 안내</h2>
+          <p class="slide-subtitle">난이도별 점수와 진행 순서를 확인해 주세요</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" data-go="slide-1">◀ 타이틀로</button>
+      </header>
+
+      <div class="rules-layout">
+        <!-- 난이도별 배점 안내 -->
+        <div>
+          <div class="section-label">📌 난이도별 배점 안내</div>
+          <div class="score-cards-row">
+            <div class="score-card is-easy">
+              <span class="score-card-name">쉬움</span>
+              <span class="score-card-pts">10점</span>
+            </div>
+            <div class="score-card is-normal">
+              <span class="score-card-name">보통</span>
+              <span class="score-card-pts">20점</span>
+            </div>
+            <div class="score-card is-hard">
+              <span class="score-card-name">어려움</span>
+              <span class="score-card-pts">30점</span>
+            </div>
+            <div class="score-card is-veryhard">
+              <span class="score-card-name">매우어려움</span>
+              <span class="score-card-pts">50점</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3단계 진행 규칙 -->
+        <div>
+          <div class="section-label">🧭 3단계 게임 진행 규칙</div>
+          <div class="steps-row">
+            <div class="step-card">
+              <span class="step-num">1</span>
+              <div class="step-title">난이도 선택</div>
+              <p class="step-desc">도전하고 싶은 난이도(10점~50점)를 선택합니다.</p>
+            </div>
+            <div class="step-arrow">→</div>
+            <div class="step-card">
+              <span class="step-num">2</span>
+              <div class="step-title">번호 선택 &amp; 국기 확인</div>
+              <p class="step-desc">1~10번 중 번호를 선택해 국기를 보고 국가명을 맞힙니다.</p>
+            </div>
+            <div class="step-arrow">→</div>
+            <div class="step-card">
+              <span class="step-num">3</span>
+              <div class="step-title">정답 확인 후 복귀</div>
+              <p class="step-desc">국기를 클릭해 일본어·한국어 정답을 확인하고 난이도 선택 화면으로 돌아갑니다.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 하단 이동 버튼 -->
+        <div class="bottom-actions">
+          <button type="button" class="btn btn-accent" data-go="slide-3">
+            연습 게임 시작 ▶
+          </button>
+          <button type="button" class="btn btn-primary" data-go="slide-hub">
+            실전 난이도 선택으로 바로가기
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         [슬라이드 3] 난이도별 연습 게임 (쉬움 · 보통 · 어려움 · 매우어려움)
+         - 연습 문항은 본 게임 샘플과 겹치지 않는 4개 국가로 구성되어 있습니다.
+         - 국기 클릭 시 정답(일본어 표기, 히라가나 읽기, 한국어 뜻)이 공개됩니다.
+         ======================================================================== -->
+    <section class="slide" id="slide-3">
+      <header class="slide-header">
+        <div>
+          <h2 class="slide-title">연습 게임
+          </h2>
+        </div>
+
+        <!-- 연습 난이도 탭 버튼 -->
+        <div class="practice-tabs" id="practice-tabs">
+          <button type="button" class="practice-tab tab-easy active" data-practice="easy">
+            <span class="tab-check">✓</span> 쉬움 (10점)
+          </button>
+          <button type="button" class="practice-tab tab-normal" data-practice="normal">
+            <span class="tab-check">✓</span> 보통 (20점)
+          </button>
+          <button type="button" class="practice-tab tab-hard" data-practice="hard">
+            <span class="tab-check">✓</span> 어려움 (30점)
+          </button>
+          <button type="button" class="practice-tab tab-veryhard" data-practice="veryhard">
+            <span class="tab-check">✓</span> 매우어려움 (50점)
+          </button>
+        </div>
+      </header>
+
+      <!-- 연습 문제 본문: 국기 클릭 시 .is-hidden-answer 클래스가 제거되며 정답 표시 -->
+      <div class="practice-stage is-hidden-answer" id="practice-stage">
+        <div class="practice-flag-panel">
+          <div class="badge badge-easy" id="practice-badge">연습 문제 · 쉬움 (10점)</div>
+
+          <div class="flag-click-area" id="practice-flag-trigger" role="button" tabindex="0" title="클릭하여 정답 확인">
+            <div class="flag-svg-wrap flag-medium" id="practice-flag-slot">
+              <!-- JS가 현재 선택된 연습 난이도의 국기 SVG를 삽입합니다 -->
+            </div>
+          </div>
+
+          <div class="click-hint" id="practice-hint">👆 국기를 클릭하면 정답이 공개됩니다</div>
+        </div>
+
+        <div class="answer-card practice-answer-panel" id="practice-answer-panel">
+          <div class="answer-label">정답 / こたえ</div>
+          <div class="answer-ja-box">
+            <div class="answer-furigana" lang="ja" id="practice-ans-furi">かんこく</div>
+            <div class="answer-ja" lang="ja" id="practice-ans-ja">韓国</div>
+          </div>
+          <div class="answer-ko" id="practice-ans-ko">한국</div>
+        </div>
+      </div>
+
+      <footer class="practice-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-go="slide-2">◀ 안내로 돌아가기</button>
+
+        <div class="practice-progress-text" id="practice-progress-text">
+          연습 완료: 0 / 4 (4개 난이도를 모두 확인해 주세요)
+        </div>
+
+        <div style="display:flex; gap:calc(1.2 * var(--u));">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-practice-next">다음 난이도 연습 ▶</button>
+          <button type="button" class="btn btn-accent btn-sm" id="btn-practice-finish" data-go="slide-hub" disabled>
+            실전 난이도 선택 화면으로 이동 ▶
+          </button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- ========================================================================
+         [실전 난이도 선택 허브] 4가지 난이도 카드
+         ======================================================================== -->
+    <section class="slide" id="slide-hub">
+      <header class="slide-header">
+        <div>
+          <h2 class="slide-title">실전 난이도 선택</h2>
+          <p class="slide-subtitle">도전할 난이도를 선택하세요 (배점: 10점 ~ 50점)</p>
+        </div>
+        <div style="display:flex; gap:calc(1 * var(--u));">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-used">출제 기록 초기화</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-go="slide-2">규칙 안내</button>
+        </div>
+      </header>
+
+      <div class="hub-grid">
+        <button type="button" class="hub-card hub-easy" data-go="slide-grid-easy">
+          <div class="hub-card-left">
+            <span class="hub-card-title">쉬움</span>
+            <span class="hub-card-sub">1~10번 번호 선택 화면으로 이동 ▶</span>
+          </div>
+          <span class="hub-card-pts">10점</span>
+        </button>
+
+        <button type="button" class="hub-card hub-normal" data-go="slide-grid-normal">
+          <div class="hub-card-left">
+            <span class="hub-card-title">보통</span>
+            <span class="hub-card-sub">1~10번 번호 선택 화면으로 이동 ▶</span>
+          </div>
+          <span class="hub-card-pts">20점</span>
+        </button>
+
+        <button type="button" class="hub-card hub-hard" data-go="slide-grid-hard">
+          <div class="hub-card-left">
+            <span class="hub-card-title">어려움</span>
+            <span class="hub-card-sub">1~10번 번호 선택 화면으로 이동 ▶</span>
+          </div>
+          <span class="hub-card-pts">30점</span>
+        </button>
+
+        <button type="button" class="hub-card hub-veryhard" data-go="slide-grid-veryhard">
+          <div class="hub-card-left">
+            <span class="hub-card-title">매우어려움</span>
+            <span class="hub-card-sub">1~10번 번호 선택 화면으로 이동 ▶</span>
+          </div>
+          <span class="hub-card-pts">50점</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         [난이도별 번호 선택 화면] 5x2 그리드 (쉬움 / 보통 / 어려움 / 매우어려움)
+         - 각 버튼의 data-go는 "slide-q-{난이도}-{번호}" 형식입니다.
+         - 추후 2~10번 문항 슬라이드를 추가하면 자동으로 연결됩니다.
+         ======================================================================== -->
+
+    <!-- 쉬움 1~10번 선택 -->
+    <section class="slide grid-easy" id="slide-grid-easy">
+      <header class="slide-header">
+        <div>
+          <h2 class="slide-title">번호를 선택하세요</h2>
+          <p class="slide-subtitle">출제할 문제 번호를 클릭해 주세요</p>
+        </div>
+        <span class="badge badge-easy">쉬움 · 10점</span>
+      </header>
+      <div class="number-grid">
+        <button type="button" class="num-btn" data-go="slide-q-easy-1">1<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-easy-2">2<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-easy-3">3<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-easy-4">4<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-easy-5">5<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-easy-6">6<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-easy-7">7<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-easy-8">8<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-easy-9">9<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-easy-10">10<span class="used-tag">출제 완료</span></button>
+      </div>
+      <footer class="grid-footer">
+        <button type="button" class="btn btn-secondary" data-go="slide-hub">◀ 난이도 선택으로 돌아가기</button>
+      </footer>
+    </section>
+
+    <!-- 보통 1~10번 선택 -->
+    <section class="slide grid-normal" id="slide-grid-normal">
+      <header class="slide-header">
+        <div>
+          <h2 class="slide-title">번호를 선택하세요</h2>
+          <p class="slide-subtitle">출제할 문제 번호를 클릭해 주세요</p>
+        </div>
+        <span class="badge badge-normal">보통 · 20점</span>
+      </header>
+      <div class="number-grid">
+        <button type="button" class="num-btn" data-go="slide-q-normal-1">1<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-normal-2">2<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-normal-3">3<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-normal-4">4<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-normal-5">5<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-normal-6">6<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-normal-7">7<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-normal-8">8<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-normal-9">9<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-normal-10">10<span class="used-tag">출제 완료</span></button>
+      </div>
+      <footer class="grid-footer">
+        <button type="button" class="btn btn-secondary" data-go="slide-hub">◀ 난이도 선택으로 돌아가기</button>
+      </footer>
+    </section>
+
+    <!-- 어려움 1~10번 선택 -->
+    <section class="slide grid-hard" id="slide-grid-hard">
+      <header class="slide-header">
+        <div>
+          <h2 class="slide-title">번호를 선택하세요</h2>
+          <p class="slide-subtitle">출제할 문제 번호를 클릭해 주세요</p>
+        </div>
+        <span class="badge badge-hard">어려움 · 30점</span>
+      </header>
+      <div class="number-grid">
+        <button type="button" class="num-btn" data-go="slide-q-hard-1">1<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-hard-2">2<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-hard-3">3<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-hard-4">4<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-hard-5">5<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-hard-6">6<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-hard-7">7<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-hard-8">8<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-hard-9">9<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-hard-10">10<span class="used-tag">출제 완료</span></button>
+      </div>
+      <footer class="grid-footer">
+        <button type="button" class="btn btn-secondary" data-go="slide-hub">◀ 난이도 선택으로 돌아가기</button>
+      </footer>
+    </section>
+
+    <!-- 매우어려움 1~10번 선택 -->
+    <section class="slide grid-veryhard" id="slide-grid-veryhard">
+      <header class="slide-header">
+        <div>
+          <h2 class="slide-title">번호를 선택하세요</h2>
+          <p class="slide-subtitle">출제할 문제 번호를 클릭해 주세요</p>
+        </div>
+        <span class="badge badge-veryhard">매우어려움 · 50점</span>
+      </header>
+      <div class="number-grid">
+        <button type="button" class="num-btn" data-go="slide-q-veryhard-1">1<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-veryhard-2">2<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-veryhard-3">3<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-veryhard-4">4<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-veryhard-5">5<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-veryhard-6">6<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-veryhard-7">7<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-veryhard-8">8<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-veryhard-9">9<span class="used-tag">출제 완료</span></button>
+        <button type="button" class="num-btn" data-go="slide-q-veryhard-10">10<span class="used-tag">출제
+            완료</span></button>
+      </div>
+      <footer class="grid-footer">
+        <button type="button" class="btn btn-secondary" data-go="slide-hub">◀ 난이도 선택으로 돌아가기</button>
+      </footer>
+    </section>
+
+    <!-- ========================================================================
+         [실전 문항 및 정답 슬라이드 영역]
+         - 4개 난이도(쉬움/보통/어려움/매우어려움) × 1~10번 총 40문제(80개 슬라이드)는
+           하단 스크립트의 QUIZ_DATA를 바탕으로 페이지 로드 시 자동 생성됩니다.
+         - 국기 이미지는 flags/{난이도}_{번호}.svg 경로를 <img>로 연결합니다.
+         ======================================================================== -->
+
+    <!-- 미등록 번호(2~10번 등) 클릭 시 안내 모달 -->
+    <div class="notice-overlay" id="notice-overlay" role="dialog" aria-modal="true">
+      <div class="notice-modal">
+        <h3>아직 준비 중인 문항입니다</h3>
+        <p>
+          현재 샘플로 각 난이도의 <strong>1번 문항</strong>만 등록되어 있습니다.<br />
+          HTML 파일 하단의 <strong>복사·붙여넣기용 템플릿</strong>을 이용해<br />
+          아래 ID의 슬라이드를 추가하면 즉시 연결됩니다.
+        </p>
+        <div class="notice-code" id="notice-missing-id">slide-q-easy-2</div>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-notice-close">확인</button>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    /* ==========================================================================
+       0. 실전 게임 40문제 데이터 및 슬라이드 자동 생성
+       - 각 난이도별 1~10번 문항의 국기 이미지(flags/{난이도}_{번호}.svg)와
+         일본어 표기, 한국어 국가명을 관리합니다.
+       - 실전 정답 슬라이드에는 히라가나 표기 없이 일본어 표기와 한국어 국가명만 표시합니다.
+       ========================================================================== */
+    const DIFFICULTY_META = {
+      easy: { label: '쉬움', pts: '10점', badgeClass: 'badge-easy' },
+      normal: { label: '보통', pts: '20점', badgeClass: 'badge-normal' },
+      hard: { label: '어려움', pts: '30점', badgeClass: 'badge-hard' },
+      veryhard: { label: '매우어려움', pts: '50점', badgeClass: 'badge-veryhard' }
+    };
+
+    const QUIZ_DATA = {
+      easy: [
+        { ko: '일본', ja: '日本' },
+        { ko: '중국', ja: '中国' },
+        { ko: '미국', ja: 'アメリカ / 米国' },
+        { ko: '호주', ja: 'オーストラリア / 豪州' },
+        { ko: '러시아', ja: 'ロシア / 露国' },
+        { ko: '인도', ja: 'インド / 印国' },
+        { ko: '영국', ja: 'イギリス / 英国' },
+        { ko: '프랑스', ja: 'フランス / 仏国' },
+        { ko: '멕시코', ja: 'メキシコ' },
+        { ko: '터키', ja: 'トルコ / 土国' }
+      ],
+      normal: [
+        { ko: '체코', ja: 'チェコ' },
+        { ko: '오스트리아', ja: 'オーストリア / 墺国' },
+        { ko: '필리핀', ja: 'フィリピン' },
+        { ko: '싱가포르', ja: 'シンガポール' },
+        { ko: '노르웨이', ja: 'ノルウェー' },
+        { ko: '핀란드', ja: 'フィンランド' },
+        { ko: '독일', ja: 'ドイツ / 独国' },
+        { ko: '스페인', ja: 'スペイン / 西国' },
+        { ko: '루마니아', ja: 'ルーマニア' },
+        { ko: '사우디아라비아', ja: 'サウジアラビア' }
+      ],
+      hard: [
+        { ko: '이라크', ja: 'イラク' },
+        { ko: '케냐', ja: 'ケニア' },
+        { ko: '룩셈부르크', ja: 'ルクセンブルク' },
+        { ko: '쿠바', ja: 'キューバ' },
+        { ko: '리히텐슈タ인', ja: 'リヒテンシュタイン' },
+        { ko: '핀란드', ja: 'フィンランド' },
+        { ko: '헝가리', ja: 'ハンガリー' },
+        { ko: '덴마크', ja: 'デンマーク' },
+        { ko: '포르투갈', ja: 'ポルトガル / 葡国' },
+        { ko: '가나', ja: 'ガーナ' }
+      ],
+      veryhard: [
+        { ko: '보스니아헤르체고비나', ja: 'ボスニア・ヘルツェゴビナ' },
+        { ko: '브루나이', ja: 'ブルネイ' },
+        { ko: '보츠와나', ja: 'ボツワナ' },
+        { ko: '세이셸', ja: 'セーシェル' },
+        { ko: '트리니다드토바고', ja: 'トリニダード・トバゴ' },
+        { ko: '나우루', ja: 'ナウル' },
+        { ko: '차드', ja: 'チャド' },
+        { ko: '카보베르데', ja: 'カーボベルデ' },
+        { ko: '과테말라', ja: 'グアテマラ' },
+        { ko: '몰디브', ja: 'モルディブ' }
+      ]
+    };
+
+    /* ==========================================================================
+       1. 슬라이드 전환 로직 (ID 기반)
+       - data-go="슬라이드ID" 속성을 가진 요소가 클릭되면 해당 슬라이드로 이동합니다.
+       - 키보드 방향키에 의존하지 않고 화면 클릭만으로 모든 흐름이 진행됩니다.
+       ========================================================================== */
+    const stageEl = document.getElementById('stage');
+    const noticeOverlay = document.getElementById('notice-overlay');
+    const noticeMissingId = document.getElementById('notice-missing-id');
+    const btnNoticeClose = document.getElementById('btn-notice-close');
+
+    /**
+     * QUIZ_DATA를 바탕으로 40개의 문제 슬라이드와 40개의 정답 슬라이드를 생성해
+     * #stage 내부(안내 모달 직전)에 삽입합니다.
+     */
+    function buildQuizSlides() {
+      const fragment = document.createDocumentFragment();
+
+      Object.keys(QUIZ_DATA).forEach((diffKey) => {
+        const meta = DIFFICULTY_META[diffKey];
+        const items = QUIZ_DATA[diffKey];
+
+        items.forEach((item, index) => {
+          const num = index + 1;
+          const flagSrc = `flags/${diffKey}_${num}.svg`;
+          const qId = `slide-q-${diffKey}-${num}`;
+          const aId = `slide-a-${diffKey}-${num}`;
+          const gridId = `slide-grid-${diffKey}`;
+
+          // 긴 국가명 폰트 크기 자동 조절 클래스
+          const jaSizeClass = item.ja.length >= 11 ? 'is-long' : (item.ja.length >= 8 ? 'is-medium' : '');
+          const koSizeClass = item.ko.length >= 8 ? 'is-long' : '';
+
+          // 1) 실전 문제 슬라이드 생성
+          const qSection = document.createElement('section');
+          qSection.className = 'slide';
+          qSection.id = qId;
+          qSection.innerHTML = `
+            <header class="slide-header">
+              <span class="badge ${meta.badgeClass}">${meta.label} - Q${num} / ${meta.pts}</span>
+              <span class="slide-subtitle">이 국기는 어느 나라일까요?</span>
+            </header>
+            <div class="question-body">
+              <div class="flag-click-area" data-go="${aId}" role="button" tabindex="0" title="국기를 클릭하여 정답 확인">
+                <div class="flag-svg-wrap flag-large">
+                  <img src="${flagSrc}" alt="${item.ko} 국기" />
+                </div>
+              </div>
+              <div class="click-hint">👆 국기를 클릭하면 정답 화면으로 넘어갑니다</div>
+            </div>
+            <footer class="slide-footer-split">
+              <button type="button" class="btn btn-secondary btn-sm" data-go="${gridId}">◀ 번호 다시 선택</button>
+            </footer>
+          `;
+          fragment.appendChild(qSection);
+
+          // 2) 실전 정답 슬라이드 생성 (히라가나 표기 제외, 일본어 표기 + 한국어 국가명만 표시)
+          const aSection = document.createElement('section');
+          aSection.className = 'slide';
+          aSection.id = aId;
+          aSection.innerHTML = `
+            <header class="slide-header">
+              <span class="badge ${meta.badgeClass}">${meta.label} - Q${num} 정답 / ${meta.pts}</span>
+            </header>
+            <div class="answer-body">
+              <div class="answer-flag-box">
+                <div class="flag-svg-wrap flag-medium">
+                  <img src="${flagSrc}" alt="${item.ko} 국기" />
+                </div>
+              </div>
+              <div class="answer-card">
+                <div class="answer-label">정답 / こたえ</div>
+                <div class="answer-ja-box">
+                  <div class="answer-ja ${jaSizeClass}" lang="ja">${item.ja}</div>
+                </div>
+                <div class="answer-ko ${koSizeClass}">${item.ko}</div>
+              </div>
+            </div>
+            <footer class="slide-footer-center">
+              <button type="button" class="btn btn-primary" data-go="slide-hub">난이도 선택 화면으로 돌아가기</button>
+            </footer>
+          `;
+          fragment.appendChild(aSection);
+        });
+      });
+
+      stageEl.insertBefore(fragment, noticeOverlay);
+    }
+
+    buildQuizSlides();
+
+    /**
+     * 지정된 ID의 슬라이드를 화면에 표시합니다.
+     * @param {string} targetId - 이동할 <section class="slide">의 id
+     */
+    function showSlide(targetId) {
+      const targetSlide = document.getElementById(targetId);
+
+      // 아직 2~10번 문항 슬라이드가 HTML에 추가되지 않은 경우 안내 모달 표시
+      if (!targetSlide) {
+        noticeMissingId.textContent = targetId;
+        noticeOverlay.classList.add('open');
+        return;
+      }
+
+      // 기존 활성 슬라이드 비활성화
+      document.querySelectorAll('.slide.active').forEach((slide) => {
+        slide.classList.remove('active');
+      });
+
+      // 새 슬라이드 활성화
+      targetSlide.classList.add('active');
+
+      // 타이틀 슬라이드 여부에 따라 전체화면 버튼 색상 테마 조정
+      if (targetId === 'slide-1') {
+        stageEl.classList.add('is-title-active');
+      } else {
+        stageEl.classList.remove('is-title-active');
+      }
+
+      // 실전 문제 슬라이드로 이동할 때 해당 번호 버튼을 "출제 완료" 상태로 기록
+      if (targetId.startsWith('slide-q-')) {
+        const numBtn = document.querySelector(`.num-btn[data-go="${targetId}"]`);
+        if (numBtn) {
+          numBtn.classList.add('is-used');
+        }
+      }
+    }
+
+    // 전역 클릭 이벤트 위임: data-go 속성이 있는 버튼/국기 영역 클릭 처리
+    document.addEventListener('click', (event) => {
+      const trigger = event.target.closest('[data-go]');
+      if (!trigger || trigger.disabled) return;
+
+      const targetId = trigger.getAttribute('data-go');
+      if (targetId) {
+        showSlide(targetId);
+      }
+    });
+
+    // 안내 모달 닫기
+    btnNoticeClose.addEventListener('click', () => {
+      noticeOverlay.classList.remove('open');
+    });
+
+    // 출제 기록 초기화 버튼 (허브 화면)
+    document.getElementById('btn-reset-used').addEventListener('click', () => {
+      document.querySelectorAll('.num-btn.is-used').forEach((btn) => {
+        btn.classList.remove('is-used');
+      });
+    });
+
+    // 전체화면 토글 버튼
+    document.getElementById('btn-fullscreen').addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => { });
+      } else {
+        document.exitFullscreen().catch(() => { });
+      }
+    });
+
+    /* ==========================================================================
+       2. 3번 슬라이드: 난이도별 연습 게임 데이터 및 진행 상태 관리
+       - 쉬움(한국), 보통(캐나다), 어려움(네팔), 매우어려움(키리바시)
+       - 4개 난이도를 모두 클릭해 확인하면 '실전 난이도 선택 화면으로 이동' 버튼이 활성화됩니다.
+       ========================================================================== */
+    const PRACTICE_ORDER = ['easy', 'normal', 'hard', 'veryhard'];
+
+    const PRACTICE_DATA = {
+      easy: {
+        badgeText: '연습 문제 · 쉬움 (10점)',
+        badgeClass: 'badge-easy',
+        ja: '韓国',
+        furi: 'かんこく',
+        ko: '한국',
+        // 대한민국 태극기 SVG (3:2)
+        svg: `
+          <svg viewBox="0 0 300 200" xmlns="http://www.w3.org/2000/svg" aria-label="한국 국기">
+            <rect width="300" height="200" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2" />
+            <!-- 중앙 태극 문양 -->
+            <g transform="translate(150,100) rotate(33.69)">
+              <circle cx="0" cy="0" r="50" fill="#0047A0" />
+              <path d="M -50,0 A 50,50 0 0,1 50,0 Z" fill="#CD2E3A" />
+              <circle cx="-25" cy="0" r="25" fill="#CD2E3A" />
+              <circle cx="25" cy="0" r="25" fill="#0047A0" />
+              <!-- 건(좌상): 3개 온전한 효 -->
+              <g fill="#000000">
+                <rect x="-83.3" y="-25" width="8.3" height="50" />
+                <rect x="-95.8" y="-25" width="8.3" height="50" />
+                <rect x="-108.3" y="-25" width="8.3" height="50" />
+                <!-- 곤(우하): 3개 끊어진 효 -->
+                <rect x="75" y="-25" width="8.3" height="22.9" />
+                <rect x="75" y="2.1" width="8.3" height="22.9" />
+                <rect x="87.5" y="-25" width="8.3" height="22.9" />
+                <rect x="87.5" y="2.1" width="8.3" height="22.9" />
+                <rect x="100" y="-25" width="8.3" height="22.9" />
+                <rect x="100" y="2.1" width="8.3" height="22.9" />
+              </g>
+            </g>
+            <!-- 감(우상) & 리(좌하) 괘 -->
+            <g transform="translate(150,100) rotate(-33.69)" fill="#000000">
+              <!-- 리(좌하): 온전-끊어짐-온전 -->
+              <rect x="-83.3" y="-25" width="8.3" height="50" />
+              <rect x="-95.8" y="-25" width="8.3" height="22.9" />
+              <rect x="-95.8" y="2.1" width="8.3" height="22.9" />
+              <rect x="-108.3" y="-25" width="8.3" height="50" />
+              <!-- 감(우상): 끊어짐-온전-끊어짐 -->
+              <rect x="75" y="-25" width="8.3" height="22.9" />
+              <rect x="75" y="2.1" width="8.3" height="22.9" />
+              <rect x="87.5" y="-25" width="8.3" height="50" />
+              <rect x="100" y="-25" width="8.3" height="22.9" />
+              <rect x="100" y="2.1" width="8.3" height="22.9" />
+            </g>
+          </svg>
+        `
+      },
+      normal: {
+        badgeText: '연습 문제 · 보통 (20점)',
+        badgeClass: 'badge-normal',
+        ja: 'カナダ',
+        furi: 'かなだ',
+        ko: '캐나다',
+        // 캐나다 국기 SVG (2:1)
+        svg: `
+          <svg viewBox="0 0 320 160" xmlns="http://www.w3.org/2000/svg" aria-label="캐나다 국기">
+            <rect width="320" height="160" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2" />
+            <rect x="0" y="0" width="80" height="160" fill="#D80621" />
+            <rect x="240" y="0" width="80" height="160" fill="#D80621" />
+            <!-- 단풍잎 -->
+            <path fill="#D80621" d="
+              M 160,22
+              L 168,42 L 180,38 L 174,64
+              L 192,54 L 195,64 L 212,60 L 206,76 L 214,82
+              L 188,102 L 192,112 L 164,108 L 164,136 L 156,136 L 156,108
+              L 128,112 L 132,102 L 106,82 L 114,76 L 108,60 L 125,64 L 128,54
+              L 146,64 L 140,38 L 152,42 Z
+            " />
+          </svg>
+        `
+      },
+      hard: {
+        badgeText: '연습 문제 · 어려움 (30점)',
+        badgeClass: 'badge-hard',
+        ja: 'ネパール',
+        furi: 'ねぱーる',
+        ko: '네팔',
+        // 네팔 국기 SVG (이중 삼각 페넌트)
+        svg: `
+          <svg viewBox="0 0 210 245" xmlns="http://www.w3.org/2000/svg" aria-label="네팔 국기">
+            <!-- 파란색 외곽선 및 진홍색 바탕 -->
+            <polygon points="15,12 185,120 75,120 190,233 15,233" fill="#DC143C" stroke="#003893" stroke-width="14" stroke-linejoin="round" />
+            <!-- 상단 초승달과 반태양 -->
+            <g fill="#FFFFFF" transform="translate(56, 84)">
+              <path d="M -22,-6 A 23,23 0 0,0 22,-6 A 20,17 0 0,1 -22,-6 Z" />
+              <circle cx="0" cy="-3" r="9" />
+              <polygon points="0,-16 3,-9 -3,-9" />
+              <polygon points="9,-12 7,-5 2,-8" />
+              <polygon points="-9,-12 -2,-8 -7,-5" />
+              <polygon points="13,-4 6,-2 7,-7" />
+              <polygon points="-13,-4 -7,-7 -6,-2" />
+            </g>
+            <!-- 하단 12각 태양 -->
+            <g fill="#FFFFFF" transform="translate(56, 178)">
+              <circle cx="0" cy="0" r="16" />
+              <polygon points="0,-27 4,-16 -4,-16" />
+              <polygon points="0,27 4,16 -4,16" />
+              <polygon points="-27,0 -16,4 -16,-4" />
+              <polygon points="27,0 16,4 16,-4" />
+              <polygon points="13.5,-23.4 10,-12 4,-16" />
+              <polygon points="-13.5,-23.4 -4,-16 -10,-12" />
+              <polygon points="13.5,23.4 4,16 10,12" />
+              <polygon points="-13.5,23.4 -10,12 -4,16" />
+              <polygon points="23.4,-13.5 12,-10 16,-4" />
+              <polygon points="-23.4,-13.5 -16,-4 -12,-10" />
+              <polygon points="23.4,13.5 16,4 12,10" />
+              <polygon points="-23.4,13.5 -12,10 -16,4" />
+            </g>
+          </svg>
+        `
+      },
+      veryhard: {
+        badgeText: '연습 문제 · 매우어려움 (50점)',
+        badgeClass: 'badge-veryhard',
+        ja: 'キリバス',
+        furi: 'きりばす',
+        ko: '키리바시',
+        // 키리바시 국기 SVG (2:1)
+        svg: `
+          <svg viewBox="0 0 320 160" xmlns="http://www.w3.org/2000/svg" aria-label="키리바시 국기">
+            <defs>
+              <clipPath id="ki-clip">
+                <rect x="0" y="0" width="320" height="160" />
+              </clipPath>
+            </defs>
+            <g clip-path="url(#ki-clip)">
+              <!-- 상단 붉은 하늘 -->
+              <rect x="0" y="0" width="320" height="92" fill="#CE1126" />
+              <!-- 떠오르는 황금 태양과 햇살 -->
+              <g fill="#FCD116">
+                <circle cx="160" cy="92" r="24" />
+                <polygon points="160,52 164,68 156,68" />
+                <polygon points="135,59 146,72 138,76" />
+                <polygon points="185,59 182,76 174,72" />
+                <polygon points="118,74 134,82 130,89" />
+                <polygon points="202,74 190,89 186,82" />
+                <polygon points="147,54 153,68 145,69" />
+                <polygon points="173,54 175,69 167,68" />
+                <polygon points="124,66 139,76 134,82" />
+                <polygon points="196,66 186,82 181,76" />
+              </g>
+              <!-- 황금 군함조(새) -->
+              <path fill="#FCD116" d="
+                M 110,32
+                Q 132,14 156,30
+                L 166,28
+                L 172,22 L 170,28 L 180,27 L 172,32
+                Q 192,14 214,32
+                Q 192,26 168,38
+                L 152,40 L 138,48 L 146,38
+                Q 128,26 110,32 Z
+              " />
+              <!-- 하단 태평양 물결 (흰색 3줄 + 파란색 3줄) -->
+              <rect x="0" y="92" width="320" height="68" fill="#003F87" />
+              <path d="M -20,92 Q 0,84 20,92 T 60,92 T 100,92 T 140,92 T 180,92 T 220,92 T 260,92 T 300,92 T 340,92 L 340,104 L -20,104 Z" fill="#FFFFFF" />
+              <path d="M -20,103 Q 0,95 20,103 T 60,103 T 100,103 T 140,103 T 180,103 T 220,103 T 260,103 T 300,103 T 340,103 L 340,115 L -20,115 Z" fill="#003F87" />
+              <path d="M -20,115 Q 0,107 20,115 T 60,115 T 100,115 T 140,115 T 180,115 T 220,115 T 260,115 T 300,115 T 340,115 L 340,127 L -20,127 Z" fill="#FFFFFF" />
+              <path d="M -20,127 Q 0,119 20,127 T 60,127 T 100,127 T 140,127 T 180,127 T 220,127 T 260,127 T 300,127 T 340,127 L 340,139 L -20,139 Z" fill="#003F87" />
+              <path d="M -20,139 Q 0,131 20,139 T 60,139 T 100,139 T 140,139 T 180,139 T 220,139 T 260,139 T 300,139 T 340,139 L 340,151 L -20,151 Z" fill="#FFFFFF" />
+              <path d="M -20,151 Q 0,143 20,151 T 60,151 T 100,151 T 140,151 T 180,151 T 220,151 T 260,151 T 300,151 T 340,151 L 340,165 L -20,165 Z" fill="#003F87" />
+            </g>
+          </svg>
+        `
+      }
+    };
+
+    let currentPracticeKey = 'easy';
+    const practiceState = {
+      easy: false,
+      normal: false,
+      hard: false,
+      veryhard: false
+    };
+
+    const practiceStage = document.getElementById('practice-stage');
+    const practiceBadge = document.getElementById('practice-badge');
+    const practiceFlagSlot = document.getElementById('practice-flag-slot');
+    const practiceHint = document.getElementById('practice-hint');
+    const practiceAnsFuri = document.getElementById('practice-ans-furi');
+    const practiceAnsJa = document.getElementById('practice-ans-ja');
+    const practiceAnsKo = document.getElementById('practice-ans-ko');
+    const practiceProgressText = document.getElementById('practice-progress-text');
+    const btnPracticeNext = document.getElementById('btn-practice-next');
+    const btnPracticeFinish = document.getElementById('btn-practice-finish');
+
+    /**
+     * 현재 선택된 연습 난이도에 맞게 연습 화면을 렌더링합니다.
+     */
+    function renderPractice() {
+      const data = PRACTICE_DATA[currentPracticeKey];
+      const isRevealed = practiceState[currentPracticeKey];
+
+      // 배지 및 국기 갱신
+      practiceBadge.textContent = data.badgeText;
+      practiceBadge.className = `badge ${data.badgeClass}`;
+      practiceFlagSlot.innerHTML = data.svg;
+
+      // 정답 내용 갱신
+      practiceAnsFuri.textContent = data.furi;
+      practiceAnsJa.textContent = data.ja;
+      practiceAnsKo.textContent = data.ko;
+
+      // 정답 공개 여부에 따라 레이아웃 전환
+      if (isRevealed) {
+        practiceStage.classList.remove('is-hidden-answer');
+        practiceHint.textContent = '✓ 정답 확인 완료!';
+      } else {
+        practiceStage.classList.add('is-hidden-answer');
+        practiceHint.textContent = '👆 국기를 클릭하면 정답이 공개됩니다';
+      }
+
+      // 상단 탭 상태 갱신
+      document.querySelectorAll('.practice-tab').forEach((tab) => {
+        const key = tab.getAttribute('data-practice');
+        tab.classList.toggle('active', key === currentPracticeKey);
+        tab.classList.toggle('done', practiceState[key]);
+      });
+
+      // 전체 완료 수 계산 및 버튼 상태 갱신
+      const doneCount = PRACTICE_ORDER.filter((k) => practiceState[k]).length;
+      const allDone = doneCount === PRACTICE_ORDER.length;
+
+      if (allDone) {
+        practiceProgressText.textContent = '🎉 4개 난이도 연습 완료! 이제 실전으로 이동할 수 있습니다.';
+        practiceProgressText.style.color = '#059669';
+      } else {
+        practiceProgressText.textContent = `연습 완료: ${doneCount} / 4 (4개 난이도 국기를 모두 클릭해 확인해 주세요)`;
+        practiceProgressText.style.color = '#334155';
+      }
+
+      btnPracticeFinish.disabled = !allDone;
+
+      // 다음 난이도 버튼 표시 여부 (마지막 매우어려움에서는 다음 버튼 숨김)
+      const currentIndex = PRACTICE_ORDER.indexOf(currentPracticeKey);
+      if (currentIndex < PRACTICE_ORDER.length - 1) {
+        btnPracticeNext.style.display = 'inline-flex';
+      } else {
+        btnPracticeNext.style.display = 'none';
+      }
+    }
+
+    // 연습 탭 클릭 시 해당 난이도로 이동
+    document.getElementById('practice-tabs').addEventListener('click', (event) => {
+      const tab = event.target.closest('.practice-tab');
+      if (!tab) return;
+      currentPracticeKey = tab.getAttribute('data-practice');
+      renderPractice();
+    });
+
+    // 연습 화면 국기 클릭 시 정답 공개
+    document.getElementById('practice-flag-trigger').addEventListener('click', () => {
+      practiceState[currentPracticeKey] = true;
+      renderPractice();
+    });
+
+    // 다음 난이도 연습 버튼 클릭
+    btnPracticeNext.addEventListener('click', () => {
+      const currentIndex = PRACTICE_ORDER.indexOf(currentPracticeKey);
+      if (currentIndex < PRACTICE_ORDER.length - 1) {
+        currentPracticeKey = PRACTICE_ORDER[currentIndex + 1];
+        renderPractice();
+      }
+    });
+
+    // 초기 연습 화면 세팅
+    renderPractice();
+  </script>
+</body>
+
+</html>
